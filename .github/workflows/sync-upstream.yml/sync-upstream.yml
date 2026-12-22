@@ -1,0 +1,45 @@
+
+name: Sync with Jeff's Vitrine
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out this fork
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Fetch Jeff's main branch
+        run: |
+          git remote add upstream https://github.com/My-Name-Is-Jeff/vitrine.git
+          git fetch upstream main
+
+      - name: Sync main with upstream
+        run: |
+          git checkout main
+          if git merge-base --is-ancestor HEAD upstream/main; then
+            if [ "$(git rev-parse HEAD)" = "$(git rev-parse upstream/main)" ]; then
+              echo "Already up to date."
+            else
+              git merge --ff-only upstream/main
+              git push origin main
+            fi
+          elif git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already ahead of upstream."
+          else
+            echo "::error::Branches have diverged."
+            exit 1
+          fi
